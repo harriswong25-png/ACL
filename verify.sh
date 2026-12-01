@@ -51,25 +51,38 @@ n_dupe=$(printf '%s\n' "$defined" | sort | uniq -d)
 [ -z "$n_dupe" ] && ok "无重名分组" || bad "分组重名: $n_dupe"
 
 # ---------- 3. URL 可达性 ----------
-head2 "3. ruleset URL 可达性（并发拉取）"
+# jsDelivr 偶发返回 000（连接层抖动，非 404），单次判定会误报，故每个 URL 最多试 3 次。
+head2 "3. ruleset URL 可达性（并发拉取，失败重试 3 次）"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+fetch() { # $1=url $2=body输出路径 -> 回显 "code size"
+  local url="$1" out="$2" code size n
+  for n in 1 2 3; do
+    code=$(curl -s -o "$out" -w '%{http_code}' --connect-timeout 8 --max-time 25 "$url" 2>/dev/null)
+    size=$([ -f "$out" ] && wc -c < "$out" 2>/dev/null | tr -d ' ' || echo 0)
+    [ "$code" = "200" ] && [ "${size:-0}" -gt 0 ] && { printf '%s %s' "$code" "$size"; return; }
+    sleep "$n"
+  done
+  printf '%s %s' "${code:-000}" "${size:-0}"
+}
+
 i=0
 while IFS= read -r url; do
   i=$((i+1))
-  (
-    code=$(curl -s -o "$tmp/$i" -w '%{http_code}' --max-time 25 "$url" 2>/dev/null)
-    printf '%s\t%s\t%s\n' "$code" "$(wc -c < "$tmp/$i" | tr -d ' ')" "$url" > "$tmp/r$i"
-  ) &
+  ( printf '%s|%s\n' "$(fetch "$url" "$tmp/body$i")" "$url" > "$tmp/r$i" ) &
 done < <(grep '^ruleset=' "$FILE" | grep -o 'https\?://[^,[:space:]]*' )
 wait
 
 for f in "$tmp"/r*; do
-  IFS=$'\t' read -r code size url <<< "$(cat "$f")"
+  IFS='|' read -r res url <<< "$(cat "$f")"
+  code=${res%% *}; size=${res##* }
   short=${url#*//}
   if [ "$code" = "200" ] && [ "${size:-0}" -gt 0 ]; then
     ok "$code ${size}B  $short"
   else
-    bad "HTTP ${code:-超时} ${size:-0}B  $short"
+    # 花括号必须加：$code 紧跟全角括号时 bash 会把多字节字符并进变量名，
+    # 在 set -u 下直接 unbound variable 崩溃（而不是正常报错）。
+    bad "${code}（重试 3 次仍失败）${size}B  ${short}"
   fi
 done
 
