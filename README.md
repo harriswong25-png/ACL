@@ -58,16 +58,28 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 - **隐私**：订阅地址会明文发给第三方后端，LuCI 里也有 "There is A Risk of Privacy Leakage in Online Convert" 的警告。在意就用自建后端。
 - **拉取位置**：规则列表由后端所在的网络去拉。若后端在海外，`raw.githubusercontent.com` 本来就能通，换 jsDelivr 只是更稳；**只有后端在境内或自建在路由器上时，jsDelivr 才是必需的**。
 
-## 相比上游的唯一改动
+## 相比上游的两处改动
 
-`ruleset=` 的地址前缀换成了 jsDelivr：
+**1. `ruleset=` 的地址前缀换成了 jsDelivr**（14 条列表）：
 
 ```
 https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/   →
 https://cdn.jsdelivr.net/gh/ACL4SSR/ACL4SSR@master/
 ```
 
-已验证 14 个列表全部 HTTP 200（jsDelivr 返回 `x-jsd-version-type: branch`，确认 `@master` 指针有效）。拉不到规则的后果不是"少了点规则"，而是规则区为空、整份配置近乎失效。
+已验证全部 HTTP 200（jsDelivr 返回 `x-jsd-version-type: branch`，确认 `@master` 指针有效）。拉不到规则的后果不是"少了点规则"，而是规则区为空、整份配置近乎失效。
+
+**2. `📲 电报信息` 改用 [blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script) 的 Telegram 列表**：
+
+```
+https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Telegram/Telegram.list
+```
+
+改动前后：13 条 → 46 条，域名覆盖从 6 个后缀扩到 22 个后缀 + 2 个精确域名 + 1 个关键词。但有三项代价，写在了 `ACL.ini` 的注释里：
+
+- **5 条 `IP-ASN` 会被静默丢弃**。subconverter 的 `ClashRuleTypes` 白名单（`src/generator/config/ruleconvert.cpp:173`）不含 `IP-ASN`，不匹配的规则行直接 `continue`，不报错、不打日志。实际生效 46 条中的 41 条。
+- **6 条 `PROCESS-NAME` 在网关模式下永不命中**。mihomo 的进程名匹配只作用于运行 mihomo 的那台机器；OpenClash 跑在路由器上，看不见手机/电脑上的 Telegram 进程。规则无害但无效。
+- **相对 ACL4SSR 原表少了 2 条网段**：`IP-CIDR,95.161.64.0/20` 和 `IP-CIDR6,2001:b28:f23d::/48`。这两条是 ACL4SSR 独有、blackmatrix7 没有的。若某些网络下 Telegram 连不上，优先怀疑它们——想保住就把原 `Telegram.list` 那行以**追加**方式加回来（`ruleset=` 是累加的，重复无害）。
 
 ### 镜像失效怎么办
 
@@ -103,7 +115,7 @@ sed 's#cdn.jsdelivr.net#testingcf.jsdelivr.net#g' ACL.ini
 diff <(grep -v '^;' ACL4SSR_Online_NoAuto.ini) <(grep -v '^;' ACL.ini)
 ```
 
-预期输出**只有 14 行 ruleset 的 URL 前缀不同**。若出现其他差异，说明上游改了规则或分组，需要逐条判断是否同步。
+预期输出：14 行是 URL 前缀不同，外加 `📲 电报信息` 那 1 行整体不同（换成 blackmatrix7）。若出现其他差异，说明上游改了规则或分组，需要逐条判断是否同步。
 
 ## 自检
 
@@ -117,9 +129,12 @@ diff <(grep -v '^;' ACL4SSR_Online_NoAuto.ini) <(grep -v '^;' ACL.ini)
 1. `[custom]` 段、两个必须的开关、`[]FINAL` 位于末尾
 2. `ruleset` 第一列与 `custom_proxy_group` 中 `[]分组` 的引用是否都能找到定义，有无重名
 3. 16 条 ruleset 的 URL 是否全部可达且非空
+4. **相对基线有无丢条目** —— 逐条比对 `ACL4SSR_Online_NoAuto.ini`，缺失即失败
+
+第 4 项是踩坑后补的：编辑时一条 `ruleset` 行被无声删掉过（`GoogleCN.list`），而前面三项全都发现不了——少一条规则不影响任何引用、不影响 URL 可达性，只是分流范围悄悄变窄。有意删除的条目写进脚本顶部的 `ALLOW_MISSING` 白名单。
 
 jsDelivr 偶发返回 `000`（连接层抖动，非 404），所以每个 URL 最多重试 3 次再判失败，避免把网络抖动误报成坏链接。
 
 失败时退出码为 1。
 
-脚本本身做过反向测试：改坏 URL、删掉被引用的分组定义、去掉必须的开关、换不存在的分支指针，四种情况都能正确报错并以 1 退出（且不会崩在 `set -u` 上）。
+脚本本身做过反向测试：改坏 URL、删掉被引用的分组定义、去掉必须的开关、换不存在的分支指针、删掉 base 里的某条 ruleset，五种情况都能正确报错并以 1 退出（且不会崩在 `set -u` 上）。

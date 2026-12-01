@@ -86,7 +86,41 @@ for f in "$tmp"/r*; do
   fi
 done
 
-# ---------- 4. 结果 ----------
+# ---------- 4. 相对基线有无条目丢失 ----------
+# 背景：编辑操作曾无声删掉一条 ruleset 行（GoogleCN.list），而引用闭环、URL 可达性、
+# 计数展示都发现不了——因为少一条规则不影响任何引用，只是分流悄悄变窄。
+# 这里拿基线逐条比对，把"缺失"变成硬失败；有意删除的条目写进 ALLOW_MISSING。
+BASE="$(dirname "$0")/ACL4SSR_Online_NoAuto.ini"
+# 有意不再使用的基线条目（按 URL 路径后缀匹配）：
+ALLOW_MISSING="Clash/Telegram.list"
+head2 "4. 相对基线是否丢条目"
+if [ ! -f "$BASE" ]; then
+  echo "  (跳过：找不到基线 $BASE)"
+else
+  # 输出 "分组|路径"，只在第一个逗号切分（[]GEOIP,CN 自身含逗号）
+  pairs() {
+    grep '^ruleset=' "$1" \
+      | sed 's/^ruleset=//' \
+      | sed -E 's/^([^,]*),(.*)$/\1|\2/' \
+      | sed -E 's#\|https://raw\.githubusercontent\.com/ACL4SSR/ACL4SSR/master/#|#; s#\|https://cdn\.jsdelivr\.net/gh/ACL4SSR/ACL4SSR@master/#|#' \
+      | sort -u
+  }
+  missing=0
+  while IFS= read -r entry; do
+    [ -z "$entry" ] && continue
+    path=${entry#*|}
+    skip=0
+    for a in $ALLOW_MISSING; do
+      case "$path" in *"$a"*) skip=1 ;; esac
+    done
+    [ "$skip" -eq 1 ] && continue
+    missing=$((missing+1))
+    bad "基线条目在模板中缺失: ${entry}"
+  done < <(comm -23 <(pairs "$BASE") <(pairs "$FILE"))
+  [ "$missing" -eq 0 ] && ok "基线条目齐全（有意替换的 ${ALLOW_MISSING} 除外）"
+fi
+
+# ---------- 5. 结果 ----------
 echo
 if [ "$fail" -eq 0 ]; then
   printf '\033[32m全部通过\033[0m\n'; exit 0
