@@ -92,7 +92,9 @@ done
 # 这里拿基线逐条比对，把"缺失"变成硬失败；有意删除的条目写进 ALLOW_MISSING。
 BASE="$(dirname "$0")/ACL4SSR_Online_NoAuto.ini"
 # 有意不再使用的基线条目（按 URL 路径后缀匹配）：
-ALLOW_MISSING="Clash/Telegram.list"
+#   Clash/Telegram.list   → 换成 blackmatrix7 的同名规则
+#   Clash/GoogleCN.list   → 主动移除，其 18 条独有域名的流量改由 🚀 节点选择 承载
+ALLOW_MISSING="Clash/Telegram.list Clash/GoogleCN.list"
 head2 "4. 相对基线是否丢条目"
 if [ ! -f "$BASE" ]; then
   echo "  (跳过：找不到基线 $BASE)"

@@ -58,9 +58,9 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 - **隐私**：订阅地址会明文发给第三方后端，LuCI 里也有 "There is A Risk of Privacy Leakage in Online Convert" 的警告。在意就用自建后端。
 - **拉取位置**：规则列表由后端所在的网络去拉。若后端在海外，`raw.githubusercontent.com` 本来就能通，换 jsDelivr 只是更稳；**只有后端在境内或自建在路由器上时，jsDelivr 才是必需的**。
 
-## 相比上游的两处改动
+## 相比上游的三处改动
 
-**1. `ruleset=` 的地址前缀换成了 jsDelivr**（14 条列表）：
+**1. `ruleset=` 的地址前缀换成了 jsDelivr**（12 条 ACL4SSR 列表）：
 
 ```
 https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/   →
@@ -80,6 +80,24 @@ https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Teleg
 - **5 条 `IP-ASN` 会被静默丢弃**。subconverter 的 `ClashRuleTypes` 白名单（`src/generator/config/ruleconvert.cpp:173`）不含 `IP-ASN`，不匹配的规则行直接 `continue`，不报错、不打日志。实际生效 46 条中的 41 条。
 - **6 条 `PROCESS-NAME` 在网关模式下永不命中**。mihomo 的进程名匹配只作用于运行 mihomo 的那台机器；OpenClash 跑在路由器上，看不见手机/电脑上的 Telegram 进程。规则无害但无效。
 - **相对 ACL4SSR 原表少了 2 条网段**：`IP-CIDR,95.161.64.0/20` 和 `IP-CIDR6,2001:b28:f23d::/48`。这两条是 ACL4SSR 独有、blackmatrix7 没有的。若某些网络下 Telegram 连不上，优先怀疑它们——想保住就把原 `Telegram.list` 那行以**追加**方式加回来（`ruleset=` 是累加的，重复无害）。
+
+**3. 移除了 `GoogleCN.list`（原 29 条）**
+
+这条列表的名字有误导性，它并不含 `google.cn`，而是"国内应当直连的 Google 服务域名"：FCM 推送通道（`mtalk.google.com`）、Chrome 组件更新（`dl.google.com`、`cache.pack.google.com`）、证书校验（`ocsp.pki.goog`、`crl.pki.goog`）、验证码（`recaptcha.net`）、统计（`googletagmanager.com` 等）。
+
+移除的实际影响，按条目归位算过：
+
+| 分类 | 条数 | 移除后 |
+|---|---|---|
+| 已被 `📢 谷歌FCM` 先行命中 | 9（`mtalk` + `alt1-8-mtalk`） | **无影响** |
+| 已被其他列表覆盖 | 2 | 无影响 |
+| 仅此表独有 | 18 | 从「直连」改为跟 `🚀 节点选择` 走 |
+
+那 18 条里值得留意的是 `dl.google.com`（Chrome/组件更新，有体积，会吃节点流量）和 `ocsp.pki.goog` / `crl.pki.goog`（证书吊销校验，走代理会拖慢 TLS 握手）。想恢复就在 `📢 谷歌FCM` 那行之后加回：
+
+```ini
+ruleset=🎯 全球直连,https://cdn.jsdelivr.net/gh/ACL4SSR/ACL4SSR@master/Clash/GoogleCN.list
+```
 
 ### 镜像失效怎么办
 
@@ -128,7 +146,7 @@ diff <(grep -v '^;' ACL4SSR_Online_NoAuto.ini) <(grep -v '^;' ACL.ini)
 
 1. `[custom]` 段、两个必须的开关、`[]FINAL` 位于末尾
 2. `ruleset` 第一列与 `custom_proxy_group` 中 `[]分组` 的引用是否都能找到定义，有无重名
-3. 16 条 ruleset 的 URL 是否全部可达且非空
+3. 15 条 ruleset 的 URL 是否全部可达且非空
 4. **相对基线有无丢条目** —— 逐条比对 `ACL4SSR_Online_NoAuto.ini`，缺失即失败
 
 第 4 项是踩坑后补的：编辑时一条 `ruleset` 行被无声删掉过（`GoogleCN.list`），而前面三项全都发现不了——少一条规则不影响任何引用、不影响 URL 可达性，只是分流范围悄悄变窄。有意删除的条目写进脚本顶部的 `ALLOW_MISSING` 白名单。
