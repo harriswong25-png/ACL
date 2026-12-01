@@ -47,9 +47,17 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 1. **GitHub 仓库 + jsDelivr**（本仓库即此方案）
    `https://cdn.jsdelivr.net/gh/harriswong25-png/ACL@main/ACL.ini`
    刚推送后 jsDelivr 可能短暂 404，等几分钟，或先用 `raw.githubusercontent.com` 地址过渡。
-   注意 `@main` 有 CDN 缓存（`s-maxage=43200`，最长约 12 小时）：改了模板想立即生效，用 commit 号钉死
-   `https://cdn.jsdelivr.net/gh/harriswong25-png/ACL@<sha>/ACL.ini`，
-   或刷缓存 `https://purge.jsdelivr.net/gh/harriswong25-png/ACL@main/ACL.ini`。
+
+   **改了模板后 `@main` 不会立刻更新**（分支指针有 CDN 缓存，`s-maxage=43200`，最长约 12 小时）。实测 `purge.jsdelivr.net` 对这个分支指针**不保证生效**——同一路径有时刷得动、有时刷不动，别把它当可靠手段。
+
+   要立即生效，就把地址钉到 commit：
+
+   ```bash
+   git rev-parse --short HEAD
+   # → https://cdn.jsdelivr.net/gh/harriswong25-png/ACL@<sha>/ACL.ini
+   ```
+
+   commit 号是不可变路径，取到的一定是那一刻的内容。日常用 `@main` 设一次就不管；改完要当场验证时，临时换 `@<sha>`。
 2. **公开 Gist**，用 `https://gist.githubusercontent.com/<用户名>/<id>/raw/ACL.ini`
 3. **自建后端 + 局域网 URL**：后端跑在自己的 NAS/软路由上时，模板放路由器 `/www/ACL.ini`，填 `http://192.168.1.1/ACL.ini` 即可。
 
