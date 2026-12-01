@@ -10,12 +10,50 @@
 | `ACL4SSR_Online_NoAuto.ini` | 上游原样副本，仅作 diff 基线，不要修改 |
 | `verify.sh` | 自检脚本：结构、分组引用闭环、URL 可达性 |
 
-## 用法
+## 怎么给到 OpenClash
 
-1. OpenClash → 全局设置 → 订阅转换 → 模板管理，把 `ACL.ini` 导入为自定义模板（或上传到可被路由器访问的 URL）。
-2. 在订阅里选用该模板后执行转换。
-3. 转换出的配置中应有 10 个策略组，顺序为：
-   `🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `Ⓜ️ 微软服务` · `🍎 苹果服务` · `📢 谷歌FCM` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
+**先说结论：这份 `.ini` 不能当配置文件上传。** 它是"订阅转换模板"，OpenClash 只接受它的 **URL**，且这个 URL 是发给**订阅转换后端**去下载的。
+
+LuCI 路径：**服务 → OpenClash → 配置订阅 → 编辑订阅**
+
+| 表单字段 | UCI key | 要填什么 |
+|---|---|---|
+| 在线订阅转换 | `sub_convert` | 勾选 |
+| 转换地址 | `convert_address` | `https://api.asailor.org/sub`（默认）或自建后端 |
+| 模板名称 | `template` | 选 **Custom Template（自定义模板）** |
+| 自定义模板地址 | `custom_template_url` | `ACL.ini` 的公网 URL |
+
+保存后更新配置。转换出的配置应有 10 个策略组，顺序为：
+`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `Ⓜ️ 微软服务` · `🍎 苹果服务` · `📢 谷歌FCM` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
+
+### 为什么必须是公网 URL
+
+OpenClash 把订阅地址和模板地址拼成一个请求发给后端：
+
+```
+https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模板URL>&...
+```
+
+后端拿到 `config` 后自己去下载模板、再按模板里的 `ruleset=` 逐条下载规则列表，最后返回完整 YAML。所以：
+
+- `file://`、本机路径、路由器本地路径**都不行** —— 后端看不见你的硬盘
+- 私有仓库**不行** —— 后端是匿名拉取
+- 模板所在位置必须公网可访问，这是官方文档的原话（"upload it to the accessible location of the external network"）
+
+好处是：`ACL.ini` 里没有订阅地址、没有节点、没有密钥，公开托管不泄露任何东西。
+
+### 三种托管方式
+
+1. **GitHub 仓库 + jsDelivr**（本仓库即此方案）
+   `https://cdn.jsdelivr.net/gh/<用户名>/<仓库>@main/ACL.ini`
+   刚推送后 jsDelivr 可能短暂 404，等几分钟，或先用 `raw.githubusercontent.com` 地址过渡。
+2. **公开 Gist**，用 `https://gist.githubusercontent.com/<用户名>/<id>/raw/ACL.ini`
+3. **自建后端 + 局域网 URL**：后端跑在自己的 NAS/软路由上时，模板放路由器 `/www/ACL.ini`，填 `http://192.168.1.1/ACL.ini` 即可。
+
+### 公共后端的两个代价
+
+- **隐私**：订阅地址会明文发给第三方后端，LuCI 里也有 "There is A Risk of Privacy Leakage in Online Convert" 的警告。在意就用自建后端。
+- **拉取位置**：规则列表由后端所在的网络去拉。若后端在海外，`raw.githubusercontent.com` 本来就能通，换 jsDelivr 只是更稳；**只有后端在境内或自建在路由器上时，jsDelivr 才是必需的**。
 
 ## 相比上游的唯一改动
 
@@ -26,9 +64,7 @@ https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/   →
 https://cdn.jsdelivr.net/gh/ACL4SSR/ACL4SSR@master/
 ```
 
-**为什么必须换**：规则列表是转换时由路由器去拉取的，国内直连 `raw.githubusercontent.com` 大概率超时。拉不到规则的后果不是"少了点规则"，而是规则区为空、整份配置近乎失效。这不是提速问题，是可用性问题。
-
-已验证 14 个列表全部 HTTP 200（jsDelivr 返回 `x-jsd-version-type: branch`，确认 `@master` 指针有效）。
+已验证 14 个列表全部 HTTP 200（jsDelivr 返回 `x-jsd-version-type: branch`，确认 `@master` 指针有效）。拉不到规则的后果不是"少了点规则"，而是规则区为空、整份配置近乎失效。
 
 ### 镜像失效怎么办
 
