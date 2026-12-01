@@ -45,8 +45,11 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 ### 三种托管方式
 
 1. **GitHub 仓库 + jsDelivr**（本仓库即此方案）
-   `https://cdn.jsdelivr.net/gh/<用户名>/<仓库>@main/ACL.ini`
+   `https://cdn.jsdelivr.net/gh/harriswong25-png/ACL@main/ACL.ini`
    刚推送后 jsDelivr 可能短暂 404，等几分钟，或先用 `raw.githubusercontent.com` 地址过渡。
+   注意 `@main` 有 CDN 缓存（`s-maxage=43200`，最长约 12 小时）：改了模板想立即生效，用 commit 号钉死
+   `https://cdn.jsdelivr.net/gh/harriswong25-png/ACL@<sha>/ACL.ini`，
+   或刷缓存 `https://purge.jsdelivr.net/gh/harriswong25-png/ACL@main/ACL.ini`。
 2. **公开 Gist**，用 `https://gist.githubusercontent.com/<用户名>/<id>/raw/ACL.ini`
 3. **自建后端 + 局域网 URL**：后端跑在自己的 NAS/软路由上时，模板放路由器 `/www/ACL.ini`，填 `http://192.168.1.1/ACL.ini` 即可。
 
