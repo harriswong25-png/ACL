@@ -23,8 +23,8 @@ LuCI 路径：**服务 → OpenClash → 配置订阅 → 编辑订阅**
 | 模板名称 | `template` | 选 **Custom Template（自定义模板）** |
 | 自定义模板地址 | `custom_template_url` | `ACL.ini` 的公网 URL |
 
-保存后更新配置。转换出的配置应有 9 个策略组，顺序为：
-`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `🍎 苹果服务` · `📢 谷歌FCM` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
+保存后更新配置。转换出的配置应有 10 个策略组，顺序为：
+`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `🍎 苹果服务` · `📢 谷歌FCM` · `🤖 Gemini` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
 
 ### 为什么必须是公网 URL
 
@@ -66,7 +66,7 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 - **隐私**：订阅地址会明文发给第三方后端，LuCI 里也有 "There is A Risk of Privacy Leakage in Online Convert" 的警告。在意就用自建后端。
 - **拉取位置**：规则列表由后端所在的网络去拉。若后端在海外，`raw.githubusercontent.com` 本来就能通，换 jsDelivr 只是更稳；**只有后端在境内或自建在路由器上时，jsDelivr 才是必需的**。
 
-## 相比上游的四处改动
+## 相比上游的五处改动
 
 **1. `ruleset=` 的地址前缀换成了 jsDelivr**（12 条 ACL4SSR 列表）：
 
@@ -124,6 +124,21 @@ custom_proxy_group=Ⓜ️ 微软服务`select`[]🎯 全球直连`[]🚀 节点�
 
 第一条放回 `SteamCN` 之后、`Apple` 之前；第二条放回分组区对应位置。
 
+**5. 新增 `🤖 Gemini` 分组**
+
+规则来自 [blackmatrix7 的 Gemini 列表](https://github.com/blackmatrix7/ios_rule_script/tree/master/rule/Clash/Gemini)：
+
+```ini
+ruleset=🤖 Gemini,https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Gemini/Gemini.list
+custom_proxy_group=🤖 Gemini`select`[]🚀 节点选择`[]🎯 全球直连`.*
+```
+
+13 条，全是 `DOMAIN` / `DOMAIN-SUFFIX` / `DOMAIN-KEYWORD`，没有 `IP-ASN` 也没有 `PROCESS-NAME`，所以不像 Telegram 那份会被 subconverter 过滤掉一部分。
+
+**位置是这条改动的关键。** 它必须位于 `ProxyLite` 和 `[]FINAL` 之前，现放在 `Apple` 之后、电报之前。原因是这 13 条里有 3 条（`apis.google.com` 等）已经被 `ProxyLite` 覆盖：如果插在后面，这 3 条会被 `ProxyLite` 抢先命中，规则永久失效；其余 10 条则会掉到 `🐟 漏网之鱼` 兜底——能用，但没法单独给 Gemini 指定节点。
+
+给独立分组的意义就在这里：Gemini 有区域限制，可以把它单独钉到某个可用区域的节点，而不用把整台设备的流量都切过去。
+
 ### 镜像失效怎么办
 
 ```
@@ -171,7 +186,7 @@ diff <(grep -v '^;' ACL4SSR_Online_NoAuto.ini) <(grep -v '^;' ACL.ini)
 
 1. `[custom]` 段、两个必须的开关、`[]FINAL` 位于末尾
 2. `ruleset` 第一列与 `custom_proxy_group` 中 `[]分组` 的引用是否都能找到定义，有无重名
-3. 14 条 ruleset 的 URL 是否全部可达且非空
+3. 15 条 ruleset 的 URL 是否全部可达且非空
 4. **相对基线有无丢条目** —— 逐条比对 `ACL4SSR_Online_NoAuto.ini`，缺失即失败
 
 第 4 项是踩坑后补的：编辑时一条 `ruleset` 行被无声删掉过（`GoogleCN.list`），而前面三项全都发现不了——少一条规则不影响任何引用、不影响 URL 可达性，只是分流范围悄悄变窄。有意删除的条目写进脚本顶部的 `ALLOW_MISSING` 白名单。
