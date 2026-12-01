@@ -23,8 +23,8 @@ LuCI 路径：**服务 → OpenClash → 配置订阅 → 编辑订阅**
 | 模板名称 | `template` | 选 **Custom Template（自定义模板）** |
 | 自定义模板地址 | `custom_template_url` | `ACL.ini` 的公网 URL |
 
-保存后更新配置。转换出的配置应有 10 个策略组，顺序为：
-`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `Ⓜ️ 微软服务` · `🍎 苹果服务` · `📢 谷歌FCM` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
+保存后更新配置。转换出的配置应有 9 个策略组，顺序为：
+`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `🍎 苹果服务` · `📢 谷歌FCM` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
 
 ### 为什么必须是公网 URL
 
@@ -66,7 +66,7 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 - **隐私**：订阅地址会明文发给第三方后端，LuCI 里也有 "There is A Risk of Privacy Leakage in Online Convert" 的警告。在意就用自建后端。
 - **拉取位置**：规则列表由后端所在的网络去拉。若后端在海外，`raw.githubusercontent.com` 本来就能通，换 jsDelivr 只是更稳；**只有后端在境内或自建在路由器上时，jsDelivr 才是必需的**。
 
-## 相比上游的三处改动
+## 相比上游的四处改动
 
 **1. `ruleset=` 的地址前缀换成了 jsDelivr**（12 条 ACL4SSR 列表）：
 
@@ -106,6 +106,23 @@ https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Teleg
 ```ini
 ruleset=🎯 全球直连,https://cdn.jsdelivr.net/gh/ACL4SSR/ACL4SSR@master/Clash/GoogleCN.list
 ```
+
+**4. 移除了 `Ⓜ️ 微软服务` 分组及 `Microsoft.list`（原 79 条）**
+
+做法与上游 `ACL4SSR_NoMicrosoft.ini` 一致：**规则行和分组一起删**，不做重指向。策略组从 10 个减到 9 个。
+
+微软域名此后落到 `🚀 节点选择`。这里有个容易忽略的点：`🚀 节点选择` 的第一项是 `DIRECT`，所以**没手选节点时微软仍然直连**；一旦选了节点，Office 365 / Teams / Outlook 登录会跟着走代理。移除前后并不是简单的"都走代理"，取决于你选了什么。
+
+原来 `Ⓜ️ 微软服务` 组的默认值是 `🎯 全球直连`，也就是说这个分组此前的实际作用是"给微软一个独立开关"，默认行为和直连一样。移除后你失去的是这个开关，而不是直连本身。
+
+想恢复，两行都要加回来：
+
+```ini
+ruleset=Ⓜ️ 微软服务,https://cdn.jsdelivr.net/gh/ACL4SSR/ACL4SSR@master/Clash/Microsoft.list
+custom_proxy_group=Ⓜ️ 微软服务`select`[]🎯 全球直连`[]🚀 节点选择`.*
+```
+
+第一条放回 `SteamCN` 之后、`Apple` 之前；第二条放回分组区对应位置。
 
 ### 镜像失效怎么办
 
@@ -154,7 +171,7 @@ diff <(grep -v '^;' ACL4SSR_Online_NoAuto.ini) <(grep -v '^;' ACL.ini)
 
 1. `[custom]` 段、两个必须的开关、`[]FINAL` 位于末尾
 2. `ruleset` 第一列与 `custom_proxy_group` 中 `[]分组` 的引用是否都能找到定义，有无重名
-3. 15 条 ruleset 的 URL 是否全部可达且非空
+3. 14 条 ruleset 的 URL 是否全部可达且非空
 4. **相对基线有无丢条目** —— 逐条比对 `ACL4SSR_Online_NoAuto.ini`，缺失即失败
 
 第 4 项是踩坑后补的：编辑时一条 `ruleset` 行被无声删掉过（`GoogleCN.list`），而前面三项全都发现不了——少一条规则不影响任何引用、不影响 URL 可达性，只是分流范围悄悄变窄。有意删除的条目写进脚本顶部的 `ALLOW_MISSING` 白名单。
