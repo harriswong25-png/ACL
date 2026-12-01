@@ -23,8 +23,8 @@ LuCI 路径：**服务 → OpenClash → 配置订阅 → 编辑订阅**
 | 模板名称 | `template` | 选 **Custom Template（自定义模板）** |
 | 自定义模板地址 | `custom_template_url` | `ACL.ini` 的公网 URL |
 
-保存后更新配置。转换出的配置应有 10 个策略组，顺序为：
-`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `🍎 苹果服务` · `📢 谷歌FCM` · `🤖 Gemini` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
+保存后更新配置。转换出的配置应有 11 个策略组，顺序为：
+`🚀 节点选择` · `🌍 国外媒体` · `📲 电报信息` · `🍎 苹果服务` · `📢 谷歌FCM` · `🤖 Gemini` · `🤖 OpenAI` · `🎯 全球直连` · `🛑 全球拦截` · `🍃 应用净化` · `🐟 漏网之鱼`
 
 ### 为什么必须是公网 URL
 
@@ -66,7 +66,7 @@ https://api.asailor.org/sub?target=clash&new_name=true&url=<订阅>&config=<模�
 - **隐私**：订阅地址会明文发给第三方后端，LuCI 里也有 "There is A Risk of Privacy Leakage in Online Convert" 的警告。在意就用自建后端。
 - **拉取位置**：规则列表由后端所在的网络去拉。若后端在海外，`raw.githubusercontent.com` 本来就能通，换 jsDelivr 只是更稳；**只有后端在境内或自建在路由器上时，jsDelivr 才是必需的**。
 
-## 相比上游的五处改动
+## 相比上游的六处改动
 
 **1. `ruleset=` 的地址前缀换成了 jsDelivr**（12 条 ACL4SSR 列表）：
 
@@ -139,6 +139,31 @@ custom_proxy_group=🤖 Gemini`select`[]🚀 节点选择`[]🎯 全球直连`.*
 
 给独立分组的意义就在这里：Gemini 有区域限制，可以把它单独钉到某个可用区域的节点，而不用把整台设备的流量都切过去。
 
+**6. 新增 `🤖 OpenAI` 分组**
+
+```ini
+ruleset=🤖 OpenAI,https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/OpenAI/OpenAI.list
+custom_proxy_group=🤖 OpenAI`select`[]🚀 节点选择`[]🎯 全球直连`.*
+```
+
+35 条，其中 1 条 `IP-ASN` 会被 subconverter 丢弃（同 Telegram 那次），实际生效 34 条。同样必须放在 `ProxyLite` 之前——**这次更吃位置：35 条里有 15 条已经在 `ProxyLite` 里**（`chatgpt.com`、`openai.com`、`oaistatic.com`、`oaiusercontent.com`、`stripe.com`、`auth0.com`、`sentry.io`、`identrust.com` 等）。插在后面这 15 条会被抢先命中，规则等于没写。
+
+也就是说在此之前 ChatGPT 其实一直能走代理（靠 `ProxyLite` → `🚀 节点选择`），这次新增买到的是**独立开关**，而不是"从不通到通"。
+
+**这份列表有个必须知道的副作用**：它包含一批与 OpenAI 无关的通用域名——
+
+| 域名 | 用途 |
+|---|---|
+| `stripe.com` | 支付网关，大量网站结账在用 |
+| `auth0.com` | 通用登录服务 |
+| `sentry.io` / `segment.io` / `statsig` | 埋点与报错上报 |
+| `algolia.net` | 通用搜索 |
+| `intercom.io` | 客服组件 |
+| `identrust.com` | 证书颁发机构 |
+| `static.cloudflareinsights.com` / `browser-intake-datadoghq.com` | 统计与大屏采集 |
+
+把它们放进 `🤖 OpenAI` 组，意味着**这些域名的全部流量都跟着 OpenAI 组走**，而不只是 ChatGPT 的流量。blackmatrix7 收录它们是有意的——`auth0` 关系到 ChatGPT 登录、`identrust` 关系到证书、`stripe` 关系到订阅付款，剔掉会让 ChatGPT 功能残缺。所以保持完整，但你要清楚代价：给 OpenAI 组钉一个节点，等于顺带把 Stripe 支付和各站点的登录上报也指到那个节点上。
+
 ### 镜像失效怎么办
 
 ```
@@ -186,7 +211,7 @@ diff <(grep -v '^;' ACL4SSR_Online_NoAuto.ini) <(grep -v '^;' ACL.ini)
 
 1. `[custom]` 段、两个必须的开关、`[]FINAL` 位于末尾
 2. `ruleset` 第一列与 `custom_proxy_group` 中 `[]分组` 的引用是否都能找到定义，有无重名
-3. 15 条 ruleset 的 URL 是否全部可达且非空
+3. 16 条 ruleset 的 URL 是否全部可达且非空
 4. **相对基线有无丢条目** —— 逐条比对 `ACL4SSR_Online_NoAuto.ini`，缺失即失败
 
 第 4 项是踩坑后补的：编辑时一条 `ruleset` 行被无声删掉过（`GoogleCN.list`），而前面三项全都发现不了——少一条规则不影响任何引用、不影响 URL 可达性，只是分流范围悄悄变窄。有意删除的条目写进脚本顶部的 `ALLOW_MISSING` 白名单。
