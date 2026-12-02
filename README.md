@@ -99,9 +99,26 @@ https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Teleg
 |---|---|---|
 | 已被 `📢 谷歌FCM` 先行命中 | 9（`mtalk` + `alt1-8-mtalk`） | **无影响** |
 | 已被其他列表覆盖 | 2 | 无影响 |
-| 仅此表独有 | 18 | 从「直连」改为跟 `🚀 节点选择` 走 |
+| 仅此表独有 | 18 | 去向分散，见下表 |
 
-那 18 条里值得留意的是 `dl.google.com`（Chrome/组件更新，有体积，会吃节点流量）和 `ocsp.pki.goog` / `crl.pki.goog`（证书吊销校验，走代理会拖慢 TLS 握手）。想恢复就在 `📢 谷歌FCM` 那行之后加回：
+那 18 条**并不是都变成走代理**。按当前全集规则逐条模拟核对的结果：
+
+| 真实去向 | 条数 | 例子 |
+|---|---|---|
+| `🚀 节点选择` | 10 | `googletagmanager.com`、`tools.google.com`、`dl.l.google.com` |
+| `🐟 漏网之鱼` | 6 | `ocsp.pki.goog`、`crl.pki.goog`、`recaptcha.net`、`265.com` |
+| `🎯 全球直连` | 1 | **`dl.google.com`** —— 被 `UnBan.list` 强制直连 |
+| `🍎 苹果服务` | 1 | `settings.crashlytics.com` —— 被 `Apple.list` 接管 |
+
+**`dl.google.com` 是个容易误判的点**：它看起来该跟着 `GoogleCN` 一起走，实际上 `UnBan.list` 第 3 条就是 `DOMAIN,dl.google.com`，而 UnBan 在规则顺序里排第 2 位，比一切都早。所以移除 `GoogleCN.list` **并没有改变它的去向**，它一直都是直连。
+
+这也带来一个实际后果：`dl.google.com` 走直连，在国内网络下不可达。Google Play 的部分下载、Chrome 与组件更新会因此失败。要让它走代理，需要在 `UnBan` 那行**之前**插一条覆盖规则（`dl.google.com` 不在 `BanAD`/`BanProgramAD` 中，覆盖 UnBan 不会被广告拦截误杀）：
+
+```ini
+ruleset=🚀 节点选择,[]DOMAIN,dl.google.com
+```
+
+想恢复 `GoogleCN.list` 就在 `📢 谷歌FCM` 那行之后加回：
 
 ```ini
 ruleset=🎯 全球直连,https://cdn.jsdelivr.net/gh/ACL4SSR/ACL4SSR@master/Clash/GoogleCN.list
