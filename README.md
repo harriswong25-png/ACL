@@ -112,11 +112,13 @@ https://cdn.jsdelivr.net/gh/blackmatrix7/ios_rule_script@master/rule/Clash/Teleg
 
 **`dl.google.com` 是个容易误判的点**：它看起来该跟着 `GoogleCN` 一起走，实际上 `UnBan.list` 第 3 条就是 `DOMAIN,dl.google.com`，而 UnBan 在规则顺序里排第 2 位，比一切都早。所以移除 `GoogleCN.list` **并没有改变它的去向**，它一直都是直连。
 
-这也带来一个实际后果：`dl.google.com` 走直连，在国内网络下不可达。Google Play 的部分下载、Chrome 与组件更新会因此失败。要让它走代理，需要在 `UnBan` 那行**之前**插一条覆盖规则（`dl.google.com` 不在 `BanAD`/`BanProgramAD` 中，覆盖 UnBan 不会被广告拦截误杀）：
+实测（2026-12，本机走 fake-ip Clash 环境）：`dl.google.com` 直连返回 HTTP 206，500KB 拉取速度约 1MB/s，文件头是正常的 ZIP 魔数——**这份网络的直连是通的**，所以"Play 下载失败"不能简单归因到这里。若你的网络确实访问不了 `dl.google.com`，才需要加覆盖规则（它不在 `BanAD`/`BanProgramAD` 中，覆盖 UnBan 不会被广告拦截误杀）：
 
 ```ini
 ruleset=🚀 节点选择,[]DOMAIN,dl.google.com
 ```
+
+该行必须插在 `UnBan` 那行**之前**，否则不生效。
 
 想恢复 `GoogleCN.list` 就在 `📢 谷歌FCM` 那行之后加回：
 
