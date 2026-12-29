@@ -1,0 +1,42 @@
+# 本地配置、订阅和转换结果
+.env
+.env.*
+!.env.example
+*.local
+*.local.*
+config.yaml
+config.yml
+config/
+subscription.*
+subscriptions/
+proxy_provider/
+proxy-providers/
+providers/
+converted*.yaml
+converted*.yml
+output.yaml
+output.yml
+
+# 凭据与私钥
+secrets/
+secrets.*
+credentials.*
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# 日志、抓包和备份
+*.log
+*.pcap
+*.pcapng
+*.bak
+*.backup
+*.tar.gz
+*.tgz
+*.zip
+*.swp
+*~
+.DS_Store
